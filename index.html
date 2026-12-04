@@ -97,7 +97,9 @@ function dom(e){return (e.split("@")[1]||"").toLowerCase()}
 function analyze(m){
  const s=[], d=dom(m.from), txt=(m.subject+" "+m.body).toLowerCase();
  if(!KNOWN.includes(d)){ const near=KNOWN.find(k=>lev(d,k)<=2); if(near) s.push(["Lookalike of "+near,30]); }
- if(m.replyTo && dom(m.replyTo)!==d) s.push(["Reply-To domain differs from sender",20]);
+ const asks=/password|verify your|login|credentials|gift card|wire transfer|pay now|send me the codes/.test(txt);
+ if(m.replyTo && dom(m.replyTo)!==d){ const free=/^(gmail|yahoo|outlook|hotmail|proton|protonmail|icloud|aol)\./.test(dom(m.replyTo)); s.push(["Reply-To domain differs from sender", free&&asks?25:5]); }
+ if(/gift cards?|keep this confidential|can'?t talk|are you available/.test(txt)) s.push(["Typical CEO-fraud wording",15]);
  if(!m.spf) s.push(["SPF check failed",15]);
  if(!m.dkim) s.push(["DKIM check failed",10]);
  if(/urgent|immediately|within 24|act now|suspended|final notice|overdue/.test(txt)) s.push(["Urgent or threatening language",15]);
@@ -107,9 +109,10 @@ function analyze(m){
   if(/^\d+\.\d+\.\d+\.\d+$/.test(h)) s.push(["Link points to a raw IP address",20]);
   else if(SHORT.includes(h)) s.push(["Shortened link hides destination",10]);
   else if(h!==d && !h.endsWith("."+d)) s.push(["Link domain differs from sender ("+h+")",10]);});
- const brands=["paypal","microsoft","google","amazon","apple","netflix","dhl","fedex","bank"];
- const hit=brands.find(b=>txt.includes(b));
- if(hit && !d.includes(hit) && !KNOWN.includes(d)) s.push(["Mentions "+hit+" but sender domain is "+d,20]);
+ const brands=["paypal","microsoft","google","amazon","apple","netflix","dhl","fedex"];
+ const subj=m.subject.toLowerCase(), fl=m.from.toLowerCase();
+ const hit=brands.find(b=>subj.includes(b)||fl.includes(b)||new RegExp(b+"[^.]{0,40}(account|password|login|verify|security)").test(txt));
+ if(hit && d!==hit+".com" && !d.endsWith("."+hit+".com") && !KNOWN.includes(d)) s.push(["Claims to be "+hit+" but sender domain is "+d,20]);
  if(/attached|attachment|enable macros|\.zip|\.exe|\.docm|\.iso/.test(txt)) s.push(["Risky attachment or macro request",15]);
  if(/dear (user|customer|client|member)|valued customer/.test(txt)) s.push(["Generic greeting",5]);
  if(/\b(account|card|payment).{0,25}(limited|locked|compromised|blocked|restricted)|unusual activity|confirm your (identity|account)/.test(txt)) s.push(["Account-problem pretext",15]);
