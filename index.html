@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mailguard – Phishing Detection Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2430;--mute:#5d6b7a;--line:#d8dee5;--bad:#c8352b;--badbg:#fbe9e7;--warn:#9a6a00;--warnbg:#fff3d6;--ok:#2f7d5b;--okbg:#e3f3ea;--acc:#2b5bd7;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--panel:#1b222b;--ink:#e6ebf0;--mute:#98a6b5;--line:#2c3643;--bad:#ff8a80;--badbg:#3a1f1d;--warn:#f0c15a;--warnbg:#3a2f12;--ok:#6fcf9f;--okbg:#17332a;--acc:#7da2ff}}
+:root[data-theme="dark"]{--bg:#12171d;--panel:#1b222b;--ink:#e6ebf0;--mute:#98a6b5;--line:#2c3643;--bad:#ff8a80;--badbg:#3a1f1d;--warn:#f0c15a;--warnbg:#3a2f12;--ok:#6fcf9f;--okbg:#17332a;--acc:#7da2ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;font-weight:600}
+.stats{display:flex;gap:18px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.stats b{color:var(--ink);font-size:17px;margin-right:4px}
+main{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;padding:16px 20px;max-width:1200px;margin:0 auto}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:10px;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);font:inherit;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.list{max-height:520px;overflow:auto}
+.row{display:block;width:100%;text-align:left;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
+.row:hover,.row[aria-current="true"]{background:var(--bg)}
+.row .t{display:flex;justify-content:space-between;gap:8px}
+.row .from{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .sub{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{font-size:12px;padding:1px 8px;border-radius:10px;font-weight:600;white-space:nowrap}
+.bad{background:var(--badbg);color:var(--bad)}.warn{background:var(--warnbg);color:var(--warn)}.ok{background:var(--okbg);color:var(--ok)}
+.detail{padding:18px}
+.detail h2{margin:0 0 4px;font-size:18px}
+.meta{color:var(--mute);font-size:13px;margin-bottom:12px;overflow-wrap:anywhere}
+.body{white-space:pre-wrap;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);overflow-wrap:anywhere}
+.score{display:flex;align-items:center;gap:12px;margin:14px 0}
+.bar{flex:1;height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%}
+.sig{margin:8px 0 0;padding:0;list-style:none}
+.sig li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.sig span:last-child{color:var(--mute);white-space:nowrap}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+button.btn{padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+button.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+:root[data-theme="dark"] button.btn.primary,:root[data-theme="dark"] button.btn.danger{color:#12171d}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+form{display:grid;gap:8px;padding:14px}
+label{font-size:13px;color:var(--mute);display:grid;gap:3px}
+input,textarea,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.checks{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.checks label{display:flex;align-items:center;gap:5px}.checks input{width:auto}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.ctl input[type=range]{width:120px;padding:0}
+.empty{padding:24px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);padding:0 20px 20px;max-width:1200px;margin:0 auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mailguard · phishing detection prototype</h1>
+  <div class="stats"><span><b id="sScan">0</b>scanned</span><span><b id="sQ">0</b>quarantined</span><span><b id="sOk">0</b>delivered</span></div>
+  <div class="ctl">
+    <label style="display:flex;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="auto" checked style="width:auto"> Auto-quarantine at</label>
+    <input type="range" id="thr" min="20" max="90" value="60" aria-label="Quarantine threshold"><b id="thrV" style="color:var(--ink)">60</b>
+  </div>
+</header>
+<main>
+  <section>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-t="inbox">Inbox</button>
+      <button role="tab" aria-selected="false" data-t="quar">Quarantine</button>
+      <button role="tab" aria-selected="false" data-t="new">Scan email</button>
+    </div>
+    <div id="left"></div>
+  </section>
+  <section id="right"><div class="empty">Select an email to see why it was flagged.</div></section>
+</main>
+<p class="note">Prototype only: scoring uses simple rules to show the pipeline (collect → extract signals → score → act). A real system would replace <code>analyze()</code> with a trained ML model and read mail through the Microsoft Graph or Gmail API.</p>
+<script>
+const KNOWN = ["paypal.com","microsoft.com","google.com","amazon.com","acme-corp.com"];
+const SHORT = ["bit.ly","tinyurl.com","t.co","goo.gl","is.gd"];
+let mails = [
+ {id:1,from:"billing@paypa1.com",replyTo:"billing@paypa1-support.net",subject:"Urgent: your account will be suspended",body:"Dear user, we detected unusual activity. Verify your password within 24 hours or your account will be closed: http://paypa1-secure.net/login",spf:false,dkim:false,firstTime:true},
+ {id:2,from:"ceo@acme-corp.com",replyTo:"ceo.acme@gmail.com",subject:"Quick favour",body:"I'm in a meeting and can't talk. Please buy 5 gift cards for a client today and send me the codes. Keep this confidential.",spf:true,dkim:true,firstTime:false},
+ {id:3,from:"it-help@acme-corp.com",replyTo:"",subject:"Scheduled maintenance Saturday",body:"Hi team, the VPN will be offline Saturday 2-4am for maintenance. No action needed.",spf:true,dkim:true,firstTime:false},
+ {id:4,from:"noreply@amaz0n.co",replyTo:"",subject:"Your invoice is overdue",body:"Pay now to avoid penalties. Wire transfer details: http://185.23.44.9/pay",spf:false,dkim:true,firstTime:true},
+ {id:5,from:"maria@acme-corp.com",replyTo:"",subject:"Lunch on Thursday?",body:"Are you free Thursday at 12:30? Let's try the new place downtown.",spf:true,dkim:true,firstTime:false},
+ {id:6,from:"promo@news-deals.io",replyTo:"",subject:"Limited time offer, click here",body:"Act now! Great deals inside: https://bit.ly/3xyzAB",spf:true,dkim:false,firstTime:true}
+].map(analyzeAndPlace);
+let nextId = 7, tab = "inbox", sel = null;
+
+function lev(a,b){const m=[...Array(a.length+1)].map((_,i)=>[i]);for(let j=1;j<=b.length;j++)m[0][j]=j;
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length]}
+function dom(e){return (e.split("@")[1]||"").toLowerCase()}
+function analyze(m){
+ const s=[], d=dom(m.from), txt=(m.subject+" "+m.body).toLowerCase();
+ if(!KNOWN.includes(d)){ const near=KNOWN.find(k=>lev(d,k)<=2); if(near) s.push(["Lookalike of "+near,30]); }
+ if(m.replyTo && dom(m.replyTo)!==d) s.push(["Reply-To domain differs from sender",20]);
+ if(!m.spf) s.push(["SPF check failed",15]);
+ if(!m.dkim) s.push(["DKIM check failed",10]);
+ if(/urgent|immediately|within 24|act now|suspended|final notice|overdue/.test(txt)) s.push(["Urgent or threatening language",15]);
+ if(/password|verify your|login|credentials|gift card|wire transfer|pay now|send me the codes/.test(txt)) s.push(["Asks for credentials or payment",20]);
+ const urls=m.body.match(/https?:\/\/[^\s]+/g)||[];
+ urls.forEach(u=>{const h=u.replace(/https?:\/\//,"").split(/[\/?]/)[0];
+  if(/^\d+\.\d+\.\d+\.\d+$/.test(h)) s.push(["Link points to a raw IP address",20]);
+  else if(SHORT.includes(h)) s.push(["Shortened link hides destination",10]);
+  else if(h!==d && !h.endsWith("."+d)) s.push(["Link domain differs from sender ("+h+")",10]);});
+ const brands=["paypal","microsoft","google","amazon","apple","netflix","dhl","fedex","bank"];
+ const hit=brands.find(b=>txt.includes(b));
+ if(hit && !d.includes(hit) && !KNOWN.includes(d)) s.push(["Mentions "+hit+" but sender domain is "+d,20]);
+ if(/attached|attachment|enable macros|\.zip|\.exe|\.docm|\.iso/.test(txt)) s.push(["Risky attachment or macro request",15]);
+ if(/dear (user|customer|client|member)|valued customer/.test(txt)) s.push(["Generic greeting",5]);
+ if(/\b(account|card|payment).{0,25}(limited|locked|compromised|blocked|restricted)|unusual activity|confirm your (identity|account)/.test(txt)) s.push(["Account-problem pretext",15]);
+ if(/\.(xyz|top|click|work|zip|tk|ru)(\/|\s|$)/.test(m.from+" "+m.body)) s.push(["Low-reputation domain ending",10]);
+ if(m.firstTime) s.push(["First time this sender has emailed you",5]);
+ const score=Math.min(100,s.reduce((a,x)=>a+x[1],0));
+ return {signals:s,score,verdict:score>=60?"Phishing":score>=30?"Suspicious":"Safe"};
+}
+function analyzeAndPlace(m){m.res=analyze(m);m.status="inbox";return m}
+function applyPolicy(){const t=+document.getElementById("thr").value, on=document.getElementById("auto").checked;
+ mails.forEach(m=>{ if(m.manual) return; m.status = on && m.res.score>=t ? "quarantined":"inbox"; });}
+const cls=v=>v==="Phishing"?"bad":v==="Suspicious"?"warn":"ok";
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+ applyPolicy();
+ document.getElementById("thrV").textContent=document.getElementById("thr").value;
+ document.getElementById("sScan").textContent=mails.length;
+ document.getElementById("sQ").textContent=mails.filter(m=>m.status==="quarantined").length;
+ document.getElementById("sOk").textContent=mails.filter(m=>m.status==="inbox").length;
+ document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab));
+ const L=document.getElementById("left");
+ if(tab==="new"){ L.innerHTML=`<form id="f">
+  <label>From<input name="from" required placeholder="support@paypa1.com"></label>
+  <label>Reply-To (optional)<input name="reply" placeholder="other@domain.com"></label>
+  <label>Subject<input name="subject" required></label>
+  <label>Body<textarea name="body" rows="6" required placeholder="Paste the email text, including any links"></textarea></label>
+  <div class="checks"><label><input type="checkbox" name="spf" checked> SPF pass</label><label><input type="checkbox" name="dkim" checked> DKIM pass</label><label><input type="checkbox" name="first"> First-time sender</label></div>
+  <button class="btn primary" type="submit">Scan email</button></form>`;
+  document.getElementById("f").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
+   const m=analyzeAndPlace({id:nextId++,from:f.get("from").trim(),replyTo:f.get("reply").trim(),subject:f.get("subject"),body:f.get("body"),spf:!!f.get("spf"),dkim:!!f.get("dkim"),firstTime:!!f.get("first")});
+   mails.unshift(m);sel=m.id;tab="inbox";render();};
+ } else {
+  const items=mails.filter(m=>m.status===(tab==="quar"?"quarantined":"inbox"));
+  L.innerHTML=`<div class="list">`+(items.length?items.map(m=>`<button class="row" data-id="${m.id}" aria-current="${m.id===sel}"><div class="t"><span class="from">${esc(m.from)}</span><span class="pill ${cls(m.res.verdict)}">${m.res.score}</span></div><div class="sub">${esc(m.subject)}</div></button>`).join(""):`<div class="empty">${tab==="quar"?"Nothing in quarantine.":"Inbox is empty."}</div>`)+`</div>`;
+  L.querySelectorAll(".row").forEach(b=>b.onclick=()=>{sel=+b.dataset.id;render();});
+ }
+ const m=mails.find(x=>x.id===sel), R=document.getElementById("right");
+ if(!m){R.innerHTML=`<div class="empty">Select an email to see why it was flagged.</div>`;return}
+ const col=m.res.score>=60?"var(--bad)":m.res.score>=30?"var(--warn)":"var(--ok)";
+ R.innerHTML=`<div class="detail"><h2>${esc(m.subject)}</h2>
+  <div class="meta">From ${esc(m.from)}${m.replyTo?" · Reply-To "+esc(m.replyTo):""} · ${m.status==="quarantined"?"Quarantined":"In inbox"}</div>
+  <div class="body">${esc(m.body)}</div>
+  <div class="score"><span class="pill ${cls(m.res.verdict)}">${m.res.verdict}</span><div class="bar"><i style="width:${m.res.score}%;background:${col}"></i></div><b>${m.res.score}/100</b></div>
+  <ul class="sig">${m.res.signals.length?m.res.signals.map(s=>`<li><span>${esc(s[0])}</span><span>+${s[1]}</span></li>`).join(""):`<li><span>No risk signals found</span><span>0</span></li>`}</ul>
+  <div class="acts">${m.status==="quarantined"?`<button class="btn primary" id="rel">Release to inbox</button>`:`<button class="btn danger" id="qu">Quarantine</button>`}<button class="btn" id="del">Delete</button></div></div>`;
+ const r=document.getElementById("rel"),q=document.getElementById("qu");
+ if(r) r.onclick=()=>{m.manual=true;m.status="inbox";render();};
+ if(q) q.onclick=()=>{m.manual=true;m.status="quarantined";tab="quar";render();};
+ document.getElementById("del").onclick=()=>{mails=mails.filter(x=>x!==m);sel=null;render();};
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();});
+document.getElementById("auto").onchange=()=>{mails.forEach(m=>m.manual=false);render();};
+document.getElementById("thr").oninput=()=>{mails.forEach(m=>m.manual=false);render();};
+render();
+</script>
+</body>
+</html>
